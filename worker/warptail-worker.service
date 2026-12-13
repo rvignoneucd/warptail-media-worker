@@ -1,0 +1,20 @@
+[Unit]
+Description=Warptail Media conversion worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/warptail-worker/worker.env
+ExecStart=/opt/warptail-worker/warptail-media worker --server ${SERVER_URL} --name ${WORKER_NAME} --ffmpeg /opt/warptail-worker/ffmpeg
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=200%
+MemoryMax=1800M
+DynamicUser=yes
+SupplementaryGroups=render
+StateDirectory=warptail-worker
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
