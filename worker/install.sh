@@ -14,7 +14,7 @@ BUSY_CPU="${BUSY_CPU:-40}"
 DIR=/opt/warptail-worker
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 [ -n "$SERVER_URL" ] || { echo "usage: install.sh http://your-server:8097" >&2; exit 1; }
-[ -e /dev/dri/renderD128 ] || { echo "no /dev/dri/renderD128: give this container the graphics chip first (create-worker.sh does)" >&2; exit 1; }
+[ -e /dev/dri/renderD128 ] || [ -e /dev/nvidia0 ] || { echo "no /dev/dri/renderD128 or /dev/nvidia0: give this container the graphics chip first (create-worker.sh does)" >&2; exit 1; }
 command -v curl >/dev/null || { apt-get update && apt-get install -y --no-install-recommends curl ca-certificates; }
 command -v sha256sum >/dev/null || { echo "needs sha256sum (coreutils)" >&2; exit 1; }
 

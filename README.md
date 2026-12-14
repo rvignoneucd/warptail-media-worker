@@ -2,7 +2,7 @@
 
 Spare computers can help a [Warptail Media](https://warptail.app) server convert videos, for
 example when someone downloads 40 episodes to an iPad at once. Each worker takes conversion
-jobs from your server, does them on its Intel graphics chip (Quick Sync), and sends the result
+jobs from your server, does them on its graphics chip (Intel Quick Sync or NVIDIA NVENC), and sends the result
 back. Your server splits big jobs across all workers, so more workers means faster downloads.
 
 This repo holds the setup scripts only. The worker program and its LGPL ffmpeg come from your
@@ -11,8 +11,11 @@ or tailnet; `worker/install.sh` checks each file's SHA-256 against the server's 
 
 ## What a worker needs
 
-- Linux with an Intel graphics chip that has Quick Sync (most Intel desktop and laptop chips
-  from 2017 on, for example UHD 630). `/dev/dri/renderD128` must exist.
+- Linux with either
+  - an Intel graphics chip that has Quick Sync (most Intel desktop and laptop chips from 2017
+    on, for example UHD 630; `/dev/dri/renderD128` must exist), or
+  - an NVIDIA card with NVENC and a current driver on the node (`nvidia-smi` lists it). GTX
+    10xx / Quadro P-series and newer also make HEVC; Quadro K-series from 2012–13 are too old.
 - A network path to your Warptail Media server. Workers only make outgoing connections:
   no open ports, no file shares, no passwords stored on the worker.
 - Very little CPU: the graphics chip does the work. Workers never fall back to converting on
@@ -39,6 +42,11 @@ or tailnet; `worker/install.sh` checks each file's SHA-256 against the server's 
    It makes an unprivileged Debian container (2 cores, 2 GB, lowest CPU priority by default),
    passes in the graphics chip, installs the Intel driver and checks it. It never touches other
    containers. Repeat on each node you want to use.
+
+   With an NVIDIA card, install the NVIDIA driver on the node first (until `nvidia-smi` lists
+   the card); the script then picks NVIDIA by itself (or say `--nvidia`), passes the card in and
+   puts NVIDIA's libraries of the node driver's version in the container: Debian's packages, or
+   the same `.run` installer when you set `NVIDIA_RUN` in `config.env`.
 
 3. Install the worker inside the container (it gets the program from your server):
 
