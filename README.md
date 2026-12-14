@@ -5,10 +5,9 @@ example when someone downloads 40 episodes to an iPad at once. Each worker takes
 jobs from your server, does them on its Intel graphics chip (Quick Sync), and sends the result
 back. Your server splits big jobs across all workers, so more workers means faster downloads.
 
-This repo holds the setup scripts. The worker program itself ships as a prebuilt release.
-
-> **Status:** the container setup works today. The worker program isn't released yet;
-> `worker/install.sh` will install it once the first release is out.
+This repo holds the setup scripts only. The worker program and its LGPL ffmpeg come from your
+own Warptail Media server (0.4.0 or newer), which hands them to helpers on your home network
+or tailnet; `worker/install.sh` checks each file's SHA-256 against the server's list.
 
 ## What a worker needs
 
@@ -41,13 +40,15 @@ This repo holds the setup scripts. The worker program itself ships as a prebuilt
    passes in the graphics chip, installs the Intel driver and checks it. It never touches other
    containers. Repeat on each node you want to use.
 
-3. Install the worker inside the container (once released):
+3. Install the worker inside the container (it gets the program from your server):
 
    ```bash
-   pct exec <CTID> -- bash -c "curl -fsSL https://raw.githubusercontent.com/rvignoneucd/warptail-media-worker/main/worker/install.sh | bash"
+   pct push <CTID> worker/install.sh /root/install.sh
+   pct exec <CTID> -- bash /root/install.sh http://YOUR-SERVER:8097
    ```
 
-   Then open your server's dashboard (`/admin`) and approve the new worker.
+   Then open your server's dashboard (`/admin`, Home > Helper computers) and approve the new
+   worker. Run the same two lines again to update it after a server update.
 
 To remove a worker container: `./proxmox/remove-worker.sh <CTID>` (it only removes containers
 this tool made).
@@ -60,8 +61,8 @@ this tool made).
 ## Settings
 
 All settings are in `config.example.env` with comments: server address, container ID, storage,
-network, CPU and memory limits, CPU priority, schedule (`any` or hours like `22-07`) and how busy
-the machine may be before the worker pauses. Your `config.env` stays local (it's in
+network, CPU and memory limits, CPU priority, and how busy the machine may be before the worker
+pauses (`BUSY_CPU`, the node's CPU pressure in percent). Your `config.env` stays local (it's in
 `.gitignore`).
 
 ## Licenses

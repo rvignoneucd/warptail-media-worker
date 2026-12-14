@@ -65,10 +65,10 @@ run pct start "$CTID"
 if [ "$DRY" = 0 ]; then
   sleep 5
   pct exec "$CTID" -- mkdir -p /etc/warptail-worker
-  printf 'SERVER_URL=%s\nWORKER_NAME=%s\nSCHEDULE=%s\nBUSY_LOAD=%s\n' "$SERVER_URL" "$NAME" "${SCHEDULE:-any}" "${BUSY_LOAD:-0.6}" \
+  printf 'SERVER_URL=%s\nWORKER_NAME=%s\nBUSY_CPU=%s\n' "$SERVER_URL" "$NAME" "${BUSY_CPU:-40}" \
     | pct exec "$CTID" -- tee /etc/warptail-worker/worker.env >/dev/null
   echo "Graphics check:"
   pct exec "$CTID" -- vainfo --display drm --device /dev/dri/renderD128 2>&1 | grep -E "Driver version|H264|HEVC" | head -12 || true
   echo "Done: CT $CTID ($NAME), IP: $(pct exec "$CTID" -- hostname -I)"
-  echo "Next: install the worker inside it (see README, step 2)."
+  echo "Next: pct push $CTID worker/install.sh /root/install.sh && pct exec $CTID -- env WORKER_NAME=$NAME bash /root/install.sh $SERVER_URL"
 fi
