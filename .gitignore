@@ -2,3 +2,4 @@ config.env
 *.local.env
 ._*
 .DS_Store
+/target

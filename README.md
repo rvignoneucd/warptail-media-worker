@@ -5,9 +5,43 @@ example when someone downloads 40 episodes to an iPad at once. Each worker takes
 jobs from your server, does them on its graphics chip (Intel Quick Sync or NVIDIA NVENC), and sends the result
 back. Your server splits big jobs across all workers, so more workers means faster downloads.
 
-This repo holds the setup scripts only. The worker program and its LGPL ffmpeg come from your
-own Warptail Media server (0.4.0 or newer), which hands them to helpers on your home network
-or tailnet; `worker/install.sh` checks each file's SHA-256 against the server's list.
+This repo holds the worker program's source (`src/`, MIT licensed, also usable as a Rust
+library) and the setup scripts. The server lives at
+[warptail-media](https://github.com/rvignoneucd/warptail-media).
+
+## Hook it up to your server
+
+A worker needs one thing: your server's plain `http://` address and port on your home network,
+for example `http://192.168.1.10:8097`. Workers talk to the server without TLS, so use the home
+network address, not the server's `https://` tailnet name.
+
+1. Install it with that address (Proxmox and Docker steps are below; on a plain Linux machine):
+
+   ```bash
+   git clone https://github.com/rvignoneucd/warptail-media-worker
+   sudo bash warptail-media-worker/worker/install.sh http://192.168.1.10:8097
+   ```
+
+   The installer gets the worker program and its LGPL ffmpeg from your own Warptail Media
+   server (0.4.0 or newer), checks each file's SHA-256 against the server's list, and runs it
+   as a systemd service.
+2. The worker signs up with the server and waits. Approve it in the server's dashboard
+   (`/admin`, Home > Helper computers) or in Warptail's Media Server tab.
+3. That's it. The server sends it parts of conversions whenever the machine is quiet. Run the
+   installer again after a server update to update the worker.
+
+Workers only make outgoing connections to the server: no open ports, no shares, no passwords.
+
+## Build the worker yourself
+
+```bash
+cargo build --release
+./target/release/warptail-media-worker --server http://192.168.1.10:8097 --ffmpeg /path/to/ffmpeg
+```
+
+Use an LGPL ffmpeg build with VAAPI and NVENC (for example BtbN's `linux64-lgpl` build).
+`--help` lists the other options. Other programs can embed a worker with the `warptail-worker`
+crate (`warptail_worker::worker_core`), giving it their own network layer.
 
 ## What a worker needs
 
@@ -75,6 +109,6 @@ pauses (`BUSY_CPU`, the node's CPU pressure in percent). Your `config.env` stays
 
 ## Licenses
 
-The scripts in this repo are MIT licensed (see `LICENSE`). The worker program is free for
-non-commercial use under the Warptail terms (https://warptail.app/terms.html). Workers include
-an FFmpeg build licensed under the LGPL; see `NOTICE`.
+Everything in this repo, the worker program and the scripts, is MIT licensed (see `LICENSE`).
+Third-party Rust crates are listed in `THIRD_PARTY_LICENSES.md`. Workers run an FFmpeg build
+licensed under the LGPL as a separate program; see `NOTICE`.
