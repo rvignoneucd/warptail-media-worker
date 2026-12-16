@@ -53,6 +53,9 @@ crate (`warptail_worker::worker_core`), giving it their own network layer.
     10xx / Quadro P-series and newer also make HEVC; Quadro K-series from 2012–13 are too old.
 - A network path to your Warptail Media server. Workers only make outgoing connections:
   no open ports, no file shares, no passwords stored on the worker.
+- A server with a graphics chip of its own (Intel/AMD through `/dev/dri`, see the server's
+  README). The server converts parts too and joins them, so on a server without one, offline
+  downloads are converted in one piece on its processor and workers aren't used.
 - Very little CPU: the graphics chip does the work. Workers never fall back to converting on
   the processor, and they skip new jobs while the machine is busy.
 
