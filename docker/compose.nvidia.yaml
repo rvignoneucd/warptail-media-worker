@@ -1,0 +1,28 @@
+# NVIDIA card for the Docker worker. Needs the NVIDIA driver and the NVIDIA Container Toolkit
+# on the host (`docker run --rm --gpus all debian nvidia-smi` lists the card).
+services:
+  warptail-worker:
+    command:
+      - worker
+      - --server
+      - ${SERVER_URL:?Set SERVER_URL in .env to your server, like http://SERVER-IP:8097}
+      - --name
+      - ${WORKER_NAME:-docker-worker}
+      - --ffmpeg
+      - /usr/local/bin/ffmpeg
+      - --state
+      - /data/worker
+      - --busy-cpu
+      - "${BUSY_CPU:-40}"
+      - --gpu
+      - nvidia
+    devices: !reset []
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -12,14 +12,15 @@ library) and the setup scripts. The server lives at
 ## Hook it up to your server
 
 A worker needs one thing: your server's plain `http://` address and port on your home network,
-for example `http://192.168.1.10:8097`. Workers talk to the server without TLS, so use the home
+like `http://192.168.1.20:8097` (below it's written `http://SERVER-IP:8097`: put yours in). Workers talk to the server without TLS, so use the home
 network address, not the server's `https://` tailnet name.
 
-1. Install it with that address (Proxmox and Docker steps are below; on a plain Linux machine):
+1. Install it with that address: [Docker](#docker), [Proxmox](#proxmox-three-steps), or on a
+   plain Linux machine (Debian, Ubuntu and the like, x86_64 or arm64, with systemd):
 
    ```bash
    git clone https://github.com/rvignoneucd/warptail-media-worker
-   sudo bash warptail-media-worker/worker/install.sh http://192.168.1.10:8097
+   sudo bash warptail-media-worker/worker/install.sh http://SERVER-IP:8097
    ```
 
    The installer gets the worker program and its LGPL ffmpeg from your own Warptail Media
@@ -36,7 +37,7 @@ Workers only make outgoing connections to the server: no open ports, no shares, 
 
 ```bash
 cargo build --release
-./target/release/warptail-media-worker --server http://192.168.1.10:8097 --ffmpeg /path/to/ffmpeg
+./target/release/warptail-media-worker --server http://SERVER-IP:8097 --ffmpeg /path/to/ffmpeg
 ```
 
 Use an LGPL ffmpeg build with VAAPI and NVENC (for example BtbN's `linux64-lgpl` build).
@@ -86,7 +87,7 @@ crate (`warptail_worker::worker_core`), giving it their own network layer.
 
    ```bash
    pct push <CTID> worker/install.sh /root/install.sh
-   pct exec <CTID> -- bash /root/install.sh http://YOUR-SERVER:8097
+   pct exec <CTID> -- bash /root/install.sh http://SERVER-IP:8097
    ```
 
    Then open your server's dashboard (`/admin`, Home > Helper computers) and approve the new
@@ -95,14 +96,43 @@ crate (`warptail_worker::worker_core`), giving it their own network layer.
 To remove a worker container: `./proxmox/remove-worker.sh <CTID>` (it only removes containers
 this tool made).
 
-## Other Linux machines
+## Docker
 
-`docker/compose.yaml` runs the same worker on any Linux box with an Intel graphics chip
-(available with the first release).
+Any Linux machine with Docker and an Intel graphics chip (`/dev/dri/renderD128`) or an NVIDIA
+card can be a worker. It uses the Warptail Media server image, which carries the worker program
+and an LGPL ffmpeg, so nothing else is installed on the machine.
+
+```bash
+git clone https://github.com/rvignoneucd/warptail-media-worker
+cd warptail-media-worker/docker
+cp ../config.example.env .env
+nano .env                 # set SERVER_URL (and WORKER_NAME)
+docker compose up -d
+docker compose logs -f    # "waiting for approval": approve it in the dashboard
+```
+
+With an NVIDIA card (driver and the NVIDIA Container Toolkit on the machine):
+`docker compose -f compose.yaml -f compose.nvidia.yaml up -d`.
+
+The worker's id and key are kept in `docker/state`, so it stays approved after
+`docker compose pull && docker compose up -d`.
+
+## Windows and Mac
+
+A Windows PC or a Mac with Apple silicon helps through the Warptail desktop app instead (signed in to
+your server on its Media page): Settings >
+Media Server > Share GPU. Approve it in the dashboard like any other worker.
+
+## Approving and pausing workers
+
+New workers show up in the server's dashboard (`/admin`, Home > Helper computers) as waiting.
+Approve the ones you know; a worker you don't recognize can be removed there. Each one can be
+paused, and the list shows what it is doing and how fast it converts.
 
 ## Settings
 
-All settings are in `config.example.env` with comments: server address, container ID, storage,
+All settings are in `config.example.env` with comments (Docker uses `SERVER_URL`,
+`WORKER_NAME` and `BUSY_CPU` from it): server address, container ID, storage,
 network, CPU and memory limits, CPU priority, and how busy the machine may be before the worker
 pauses (`BUSY_CPU`, the node's CPU pressure in percent). Your `config.env` stays local (it's in
 `.gitignore`).

@@ -13,21 +13,23 @@ WORKER_NAME="${WORKER_NAME:-$(hostname)}"
 BUSY_CPU="${BUSY_CPU:-40}"
 DIR=/opt/warptail-worker
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
-[ -n "$SERVER_URL" ] || { echo "usage: install.sh http://your-server:8097" >&2; exit 1; }
+[ -n "$SERVER_URL" ] || { echo "usage: install.sh http://SERVER-IP:8097   (your Warptail Media server's address and port)" >&2; exit 1; }
+case "$SERVER_URL" in *SERVER-IP*|*YOUR-SERVER*) echo "put your server's real address in place of SERVER-IP, like http://192.168.1.20:8097" >&2; exit 1 ;; http://*) ;; *) echo "the address starts with http:// (workers don't use https)" >&2; exit 1 ;; esac
+case "$(uname -m)" in x86_64|amd64) PLAT=linux-x86_64 ;; aarch64|arm64) PLAT=linux-arm64 ;; *) echo "unsupported machine type $(uname -m)" >&2; exit 1 ;; esac
 [ -e /dev/dri/renderD128 ] || [ -e /dev/nvidia0 ] || { echo "no /dev/dri/renderD128 or /dev/nvidia0: give this container the graphics chip first (create-worker.sh does)" >&2; exit 1; }
 command -v curl >/dev/null || { apt-get update && apt-get install -y --no-install-recommends curl ca-certificates; }
 command -v sha256sum >/dev/null || { echo "needs sha256sum (coreutils)" >&2; exit 1; }
 
 echo "Reading the helper kit from $SERVER_URL"
 kit=$(curl -fsS --max-time 20 "$SERVER_URL/Warptail/Workers/Kit") || { echo "can't read $SERVER_URL/Warptail/Workers/Kit (is the server 0.4.0 or newer, and reachable from here?)" >&2; exit 1; }
-sha_of() { printf '%s' "$kit" | tr '{' '\n' | grep '"Platform":"linux-x86_64"' | grep "\"File\":\"$1\"" | sed -nE 's/.*"Sha256":"([0-9a-f]{64})".*/\1/p' | head -1; }
+sha_of() { printf '%s' "$kit" | tr '{' '\n' | grep "\"Platform\":\"$PLAT\"" | grep "\"File\":\"$1\"" | sed -nE 's/.*"Sha256":"([0-9a-f]{64})".*/\1/p' | head -1; }
 
 mkdir -p "$DIR"
 for f in warptail-media ffmpeg; do
   want=$(sha_of "$f")
-  [ -n "$want" ] || { echo "the server's kit has no linux-x86_64/$f" >&2; exit 1; }
+  [ -n "$want" ] || { echo "the server's kit has no $PLAT/$f (the server's own machine type must match this one's)" >&2; exit 1; }
   if [ -f "$DIR/$f" ] && [ "$(sha256sum "$DIR/$f" | cut -d' ' -f1)" = "$want" ]; then echo "  $f: up to date"; continue; fi
-  curl -fsS --max-time 600 -o "$DIR/$f.new" "$SERVER_URL/Warptail/Workers/Kit/linux-x86_64/$f"
+  curl -fsS --max-time 600 -o "$DIR/$f.new" "$SERVER_URL/Warptail/Workers/Kit/$PLAT/$f"
   got=$(sha256sum "$DIR/$f.new" | cut -d' ' -f1)
   [ "$got" = "$want" ] || { rm -f "$DIR/$f.new"; echo "$f didn't match the server's checksum; stopped" >&2; exit 1; }
   chmod 755 "$DIR/$f.new" && mv -f "$DIR/$f.new" "$DIR/$f"
